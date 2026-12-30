@@ -1,0 +1,18 @@
+{
+  "PV-ABC-calibration.zip": {
+    "bytes": 98855711,
+    "sha256": "91da15fda8a932fafa768c1ae604be5ccc958906bf7263e9868a47c7db2481dc"
+  },
+  "PV-ABC-forecasts.zip": {
+    "bytes": 912492052,
+    "sha256": "74e06593b78bdacbc07a6b0c27bca57706ad5498ef342140737a805289c60b32"
+  },
+  "PV-ABC-signals.zip": {
+    "bytes": 390323629,
+    "sha256": "77d46be7d2bb2f8a1453eaad7c4c1327949cb7d5fbbe6a39b6c1edbe1f51ac6c"
+  },
+  "PV-ABC-weights.zip": {
+    "bytes": 783614844,
+    "sha256": "ca7f7e5a42a4ff0fedbe741b900cc158fe17737fdf220a3f27c5d1aaf81204bd"
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "station00": {
+    "latitude": 38.04778,
+    "longitude": 114.95139,
+    "capacity": 6.6,
+    "source_sha256": "ceedf71daedb62ee941eade0cc31728f923f5ce3587875bd17dbd9a892c23fb5",
+    "source_lf_sha256": "fb0ad231ff914f06c02b0920520a77a2191e7652a2ea93cba3fc41d0daba3af1",
+    "processed_sha256": "c89b87a4648e0212c583cdc37e7e28becead7419e1c1f59e57f7c8720c28483c"
+  },
+  "station01": {
+    "latitude": 38.18306,
+    "longitude": 117.45722,
+    "capacity": 20.0,
+    "source_sha256": "e598ef06c060e828c4a90e09721c17f6ceb9d875f6919b905c411be0622dab36",
+    "source_lf_sha256": "7c69faa5a70616cdab2d9c40116c2e3ef3acee89240e171583d0c5b0a45320f6",
+    "processed_sha256": "7a792fa784340489a6a9616221414a52f26fa397d23f745e5aa03161db636139"
+  },
+  "station02": {
+    "latitude": 38.05728,
+    "longitude": 114.19887,
+    "capacity": 17.0,
+    "source_sha256": "b1420aacd67e580e62d5762d1dea5686f8d6da936cc5c87b8c3e7be9991433d3",
+    "source_lf_sha256": "f81935244e63d442ff6500ac4de941b1e5ba99b4296c9b5f01909a1547083b4f",
+    "processed_sha256": "87bf25fc099d389274c5403e0d69d4054e25fd07319cee79100af6dd6e56f116"
+  },
+  "station04": {
+    "latitude": 39.5155,
+    "longitude": 114.86767,
+    "capacity": 20.0,
+    "source_sha256": "fd27f7c142205d01e0077cc92ac6dd0d18d58ef12b8eb27e40e4c0af4adb1185",
+    "source_lf_sha256": "facb9ea1a42eb36792d080738af5d6faa56bf3c25f472c6410ec201f2d56be03",
+    "processed_sha256": "72c025e58ba30c9e8539fad24d308715153330b0d46515f498c42853609db2a2"
+  },
+  "station05": {
+    "latitude": 38.2355,
+    "longitude": 114.1236,
+    "capacity": 35.0,
+    "source_sha256": "c77487edb3a45dcf7765d53af25fa24744e0d0bf9b3979db714a5476d7222469",
+    "source_lf_sha256": "5a41e3f714b8e524b151c1271312f1f65af83248bf3b28a9888b7cddba7cbd4f",
+    "processed_sha256": "3395e8e3bcdcd85f7cf75b19d5499812b085b9909aab4082dcf8d57c45b52b94"
+  },
+  "station06": {
+    "latitude": 36.89891,
+    "longitude": 114.54841,
+    "capacity": 15.0,
+    "source_sha256": "e9cf76efb5c2cef8520d1e7b340c7fb26465ad419449aa97e5114ae4b73c1272",
+    "source_lf_sha256": "e0ba7a132ff8b373aae68a60c33ae20f0bc555efa8eb12c0252ca1cfdba548a4",
+    "processed_sha256": "4f180c714cd99501e7e7cfae88fc175d2f67ea8104a2c29dd5a535b8b45e4130"
+  },
+  "station07": {
+    "latitude": 36.64403,
+    "longitude": 113.64187,
+    "capacity": 20.0,
+    "source_sha256": "3ad71ebfc584c65254955b625f5f1e2d3a9d688a836bc9d3028260b4b353e612",
+    "source_lf_sha256": "2c35a0b5a489ffc4e7325b58ec1f38af8b371054c059e5f7b6b7a466c438a4f5",
+    "processed_sha256": "9b870c77a67836a6e02746246a1fe880a7b9b40e3c88b96250f0fece48982496"
+  },
+  "station08": {
+    "latitude": 36.70761,
+    "longitude": 113.89999,
+    "capacity": 20.0,
+    "source_sha256": "2fc43184d6b015b298d37ddc9f87bad4c9c1f03bee79247585aa2a5752c074c9",
+    "source_lf_sha256": "553a22fcc91f4847472ab95cf1004caef24fffcba7bdb26873da5c994645dbf0",
+    "processed_sha256": "e34ffefc45d110f943f97917c800f8adc0ac20484a0676429ab9b68660eeb729"
+  },
+  "station09": {
+    "latitude": 38.731417,
+    "longitude": 115.059855,
+    "capacity": 20.0,
+    "source_sha256": "4cc18317e80aac5141a93f1928c8e522b67dc68e35d2aea2c9a43c15f78c6eea",
+    "source_lf_sha256": "73c34e8564deb9a519ca7d2633521fa8e97ca0908624423aaec6c87253010a78",
+    "processed_sha256": "ece8f5b377e07c35b55f81d46df1e93308d236b3c9d3b90105c852dfda4d8896"
+  },
+  "SAT": {
+    "file": "TRUSTPV_2024_Zenodo.csv",
+    "source_sha256": "0af6b2904410319570ed7e1bd95510e5bbbe05061bf3ea019316855215bebaea",
+    "record": "14766289"
+  },
+  "Q2": {
+    "file": "PV_Q2.csv",
+    "source_sha256": "0813f386440355fc0e24a3f8825e66d678811c5ad24af5a393738564c50ceaeb",
+    "record": "7115550"
+  }
+}
