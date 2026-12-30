@@ -5,86 +5,81 @@
 Zhongyuan Lv, Liejun Wang and Feng Yan  
 School of Computer Science and Technology, Xinjiang University
 
-A photovoltaic plant that changes forecast providers may have little historical output from the incoming model. PV-ABC fits a correction to one forecaster at a given site and horizon, then applies the same fitted correction to forecasts from other models. It takes the issued power forecast as input, so the backbone can stay frozen.
+[Quick start](#quick-start) · [Station data](data/README.md) · [Experiment guide](README-EN.md) · [Paper results](#paper-results)
 
-![PV-ABC workflow showing the six backbone choices, solar adjustment, peak reconstruction and off-peak revision](Figure_1.png)
+PV-ABC corrects a power forecast after a backbone has issued it. At a given plant, the calibration step uses forecasts from one reference model. A new model can then use the fitted correction without providing a historical archive of its own predictions.
+
+![PV-ABC workflow with the input site, frozen forecasters and rolling calibration](figures/Figure_1.png)
 
 ## Quick start
 
-Run the example from the repository root. It uses Python and NumPy on a CPU. We tested it with Python 3.12 and NumPy 2.3.5.
+Use Python 3.11–3.13 in a fresh environment. The example runs on a CPU. We tested the training workflow with Python 3.13, PyTorch 2.8 and scikit-learn 1.6.
 
 ```bash
 git clone https://github.com/MVTC-Lab/PV-ABC.git
 cd PV-ABC
 python -m pip install -r requirements.txt
-python demo.py
-python verify_scores.py
+python run.py train
+python -m script.check_run runs/train
 ```
 
-If you downloaded the repository as a ZIP, extract it and run the last three commands from the folder that contains `demo.py`. Keep `scores.zip` compressed. The score check uses only the Python standard library and can run independently of the forecast example.
+The default run trains DLinear on a synthetic 60-day station and fits PV-ABC for 4, 12 and 24 hours. Open `runs/train/metrics.csv` to compare the raw forecast with each cumulative correction. Use a fresh `--out` directory for another run.
 
-## Replay Figure 1
+To try the plug-and-play setting, train PatchTST and TimeMixer, then fit the correction on PatchTST and apply it to both.
 
-The example starts with a 24-hour PatchTST forecast for PVOD station S01, issued at 07:30 on 6 April 2019 (UTC+8). Each lead spans 15 minutes. The three steps use the following information.
-
-1. **Solar adjustment.** Solar elevation tapers both the forecast and the fitted site bias near sunrise and sunset.
-2. **Peak reconstruction.** A blend of a tree estimate and the previous day's matching hours guides the peak height. A timing distribution and separate rise and fall widths shape the peak within the forecast window.
-3. **Off-peak revision.** Two predictive distributions guide corrections below 90% of the reconstructed daylight peak. For eligible first-hour leads, the update deducts the same-direction change already present in the latest forecast for the same delivery time.
-
-| Forecast | First lead (MW) | Window maximum (MW) |
-| --- | ---: | ---: |
-| Raw PatchTST | 2.424 | 11.649 |
-| After solar adjustment | 3.108 | 15.006 |
-| After peak reconstruction | 3.282 | 15.649 |
-| After averaging the two updates | 3.274 | 15.649 |
-| Final forecast | 2.682 | 15.649 |
-
-These values describe one forecast. Use the paired scores below to evaluate accuracy. The demo checks all 96 leads against the archived profiles with an absolute tolerance of 1e-8 MW. It also checks that the protected region stays fixed and that a missing previous issue disables the first-hour revision.
-
-## Use the correction in Python
-
-```python
-import numpy as np
-from pvabc import forecast
-
-with np.load("S01_inputs.npz", allow_pickle=False) as archive:
-    inputs = dict(archive)
-profiles = forecast(inputs)
-print(profiles["corrected"][:4])
+```bash
+python run.py train --models PatchTST TimeMixer --reference PatchTST --horizons 16 48 96 --out runs/transfer
 ```
 
-`pvabc.py` implements inference given fitted site parameters and auxiliary predictions. The example includes derived inputs for one forecast origin. It runs offline without station files, GPU checkpoints or future observations. The reference profiles in `S01_expected.csv` are read only during verification.
+### All six backbones
 
-| Input group | Contents |
+| Platform | Command |
 | --- | --- |
-| Forecast and geometry | `p` holds raw power in MW. `angle` gives the solar elevation in degrees at each target. `fit` holds the solar bias coefficients. |
-| Peak features | `tree`, `prev`, `weight`, `shape`, `w`, `risk` and `width` encode the candidate peak heights, profile, timing and shoulder estimates. The remaining auxiliary forecasts and history contrasts feed the joint fit. |
-| Local coefficients | `joint`, `plain` and `protect` contain the peak regression weights. `coef` contains the three revision gains. |
-| Distributional inputs | The pairs `l1/u1` and `l2/u2` bound the mean–median intervals for the ordinal and two-state power distributions. |
-| Rolling state | `prior` holds the first five provisional values from the previous issue. `history_relative`, `past_angle` and `sky` support the residual and persistence calculation. |
+| Windows PowerShell | `.\script\all.ps1` |
+| Linux or macOS | `bash script/all.sh` |
+| Any platform | `python run.py train --models PatchTST TimeMixer iTransformer DLinear TimeXer TimesNet --reference PatchTST --out runs/all_PatchTST` |
 
-For a new forecast, supply matching expert outputs, history features, geometry and fitted coefficients. The sample contains lag contrasts only for the active shoulders of this case. Changing the forecast can change which contrasts are needed. A live system must keep a separate provisional history for each site, model and horizon. Cache the first five values of `profiles["mean"]` before applying the next revision.
+The six-model run writes 72 rows to `metrics.csv` and 18 equal-weight control rows to `mean_control.csv`. The [experiment guide](README-EN.md) explains how to switch the reference or supply forecasts from your own model without retraining any backbone.
 
-## Check the reported results
+## How the correction works
 
-`verify_scores.py` reads the CSV files inside `scores.zip`. It recomputes the site averages, relative error reductions and paired win counts. The four PV evaluation periods, six backbones and three horizons give 72 comparisons. Both MSE and MAE decreased in 72 of 72 comparisons with the raw forecast and 67 of 72 with the equal-weight update alone. These counts aggregate over sites and do not imply that every station or operating condition improved.
+| Stage | Purpose | Implementation |
+| --- | --- | --- |
+| A · Solar adjustment | Taper power and fit a site bias as a function of solar elevation near sunrise and sunset. | [solar.py](models/solar.py) |
+| B · Peak reconstruction | Blend the prior-day peak with a tree estimate, then adjust peak timing and the two shoulders. | [fit_peak.py](models/fit_peak.py) · [peak.py](models/peak.py) |
+| C · Rolling revision | Combine ordinal and irradiance-conditioned power distributions below the protected peak. At first-hour leads, subtract the part of a recent error already addressed by a new forecast. | [distributions.py](models/distributions.py) · [revision.py](models/revision.py) |
 
-The backbones are PatchTST, TimeMixer, iTransformer, DLinear, TimeXer and TimesNet. The PV horizons are 4, 12 and 24 hours (16, 48 and 96 steps). The two Trieste periods cover successive years at one plant. Only Q2-II was held out in time for the original correction.
+[SiteCalibrator](models/calibrator.py) fits the three stages and shares them across backbones. Each model keeps its own sequence of provisional forecasts.
 
-- `Table_2_full.csv` gives model-level paired scores for the PV periods and the exploratory hourly comparisons. Check the calibration column for the ETTh runs.
-- `Table_6_full.csv` gives the uniform hourly comparison on ETTh1 and ETTh2. Each step is one hour. The hourly adaptation replaces solar geometry with calendar features.
-- `tables/` contains the derived per-site, paired, horizon, seed, gain and transfer tables used by the verification script. PVOD scores weight the nine stations equally. `SAT` denotes Bolzano, `Q2` denotes Q2-I and `Q2new` denotes Q2-II.
+## Paper results
 
-## Data and reproducibility
+Two checks run directly from the archived research outputs. Neither requires training.
 
-The release contains inference code, one worked example and selected derived results. Repeating the full training and calibration study requires the underlying datasets, trained backbones and auxiliary model fitting pipelines. These are outside the scope of this release.
+```bash
+python run.py replay
+python run.py verify
+```
 
-- [PVOD dataset description](https://doi.org/10.1016/j.solener.2021.09.050)
-- [TRUST-PV, Bolzano](https://doi.org/10.5281/zenodo.14766289)
-- [Trieste Q2](https://doi.org/10.5281/zenodo.7115550)
-- [ETTh1 and ETTh2](https://github.com/zhouhaoyi/ETDataset)
+- `replay` uses NumPy to reconstruct a 24-hour PatchTST forecast at PVOD S01, issued at 07:30 on 6 April 2019 (UTC+8). It checks every intermediate profile over 96 leads against the reference CSV, with an absolute tolerance of 1e-8 MW.
+- `verify` uses the Python standard library to recompute paired comparisons from the derived score tables. Across four PV evaluation periods, six backbones and three horizons, both MSE and MAE decreased in 72 of 72 comparisons against raw forecasts and 67 of 72 against the equal-weight update. These comparisons aggregate sites within a period.
 
-Please follow the terms of each data provider when obtaining or reusing source data.
+[Paired scores](data/Table_2_full.csv) · [Per-site results](data/by_site.csv) · [Transfer to Bolzano](data/transfer_SAT.csv) · [Hourly ETTh comparison](data/Table_6_full.csv)
+
+The training workflow uses compact PyTorch implementations and a common station interface. The paper used dataset-specific inputs, including a 14-channel PVOD setup, and previously trained checkpoints. Fresh training on `data/example.csv` demonstrates the procedure. The archived results above come from the paper experiments. The release excludes original station records and trained checkpoints.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [data/](data/) | Synthetic station, derived Figure 1 inputs and score tables |
+| [dataset/](dataset/) | PVOD, TRUST-PV and Trieste Q2 converters, station features and window construction |
+| [models/](models/) | Six trainable backbones and the PV-ABC calibration code |
+| [exp/](exp/) | Training, early stopping, shared calibration, evaluation and figure replay |
+| [script/](script/) | Six-model launchers and output checks |
+| [utils/](utils/) | Forecast interchange, metrics and verification of paper scores |
+| [tests/](tests/) | Time boundaries, missing intervals, protected peaks and batch independence |
+| [figures/](figures/) | Framework diagram |
+| [run.py](run.py) | Command-line entry point |
 
 ## Citation
 
