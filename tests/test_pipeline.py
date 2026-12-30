@@ -103,20 +103,23 @@ class TestStation(unittest.TestCase):
 class TestBackbones(unittest.TestCase):
     def test_independent_origins(self):
         import torch
-        from models.backbones import NAMES, create
+        from models.backbones import SHAPE, create
+        from models.periods import fast
 
         torch.set_num_threads(1)
         torch.manual_seed(2021)
-        x = torch.randn(3, 96)
+        x = torch.randn(3, 96, 1)
         marks = torch.randn(3, 96, 4)
         with torch.no_grad():
-            for name in NAMES:
+            for name in SHAPE:
                 with self.subTest(model=name):
-                    model = create(name, 16).eval()
-                    out = model(x, marks)
+                    model = create(name, 16, pvod=False).eval()
+                    if name == 'TimesNet':
+                        fast(model, False)
+                    out = model(x, marks, None, None)[:, :, -1]
                     self.assertEqual(out.shape, (3, 16))
                     torch.testing.assert_close(
-                        out[0], model(x[:1], marks[:1])[0], rtol=2e-5, atol=2e-5
+                        out[0], model(x[:1], marks[:1], None, None)[0, :, -1], rtol=2e-5, atol=2e-5
                     )
 
 
