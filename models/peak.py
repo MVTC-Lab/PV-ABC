@@ -17,7 +17,7 @@ VERSION = "2.0.0"
 def prediction(st, p, aux, obs, params):
     """Run all p-dependent computations, including the two residual regressions.
 
-    obs contains the six history columns defined in dataset/station.py. start is the first forecast
+    obs contains the six history columns defined in dataset/paper.py. start is the first forecast
     target. Aux contains only model-side signals that do not depend on p.
     """
     p = np.asarray(p, dtype=float)
