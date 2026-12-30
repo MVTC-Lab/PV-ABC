@@ -1,1 +1,1 @@
-"""Command-line helpers for local experiments."""
+"""PV-ABC script."""
