@@ -1,90 +1,45 @@
-# PV-ABC experiment guide
+# Experiment guide
 
-[Repository overview](README.md) · [Prepare station files](data/README.md) · [Training loop](exp/train.py) · [Calibration API](models/calibrator.py)
+Start with the [data instructions](data/README.md). The [release manifest](data/artifacts.json) records each asset's exact byte count and SHA-256 digest. Place the required files in `artifacts/` without unpacking them. All paths are relative to the repository root.
 
-## 1. Train and transfer
+| Command | Required ZIPs, with prefix PV-ABC- | What it computes |
+| --- | --- | --- |
+| `python run.py score` | forecasts, signals | Reapply the three corrections to issued forecasts, then recompute the photovoltaic results |
+| `python run.py infer` | weights, signals | Generate the raw forecasts with the original six model implementations and checkpoints before correction |
+| `python run.py refit` | calibration, signals | Refit the solar, peak and first-hour coefficients and check them against frozen values |
+| `python run.py train` | signals | Train a new backbone and apply the frozen station correction |
 
-Run these commands from the project root. The example station is synthetic. Each origin has 96 past observations and a 16-, 48- or 96-step target. The first target is the first unobserved sample. Each forecast step lasts 15 minutes.
+The first row is sufficient to reconstruct the photovoltaic table. The other rows use optional assets. For model inference or training, install `python -m pip install -r requirements-models.txt`. We tested Python 3.13.5 with PyTorch 2.8.0. To use a GPU, install a compatible PyTorch build and add `--device cuda`.
 
-```bash
-python run.py train --models PatchTST TimeMixer DLinear --reference PatchTST --horizons 16 48 96 --epochs 5 --patience 2 --out runs/reference_patch
-python -m script.check_run runs/reference_patch
-```
-
-To test transfer in the opposite direction, select `--reference TimeMixer` and a different output directory. The six-model launchers accept the reference as their first argument.
-
-```bash
-bash script/all.sh TimeMixer
-```
-
-```powershell
-.\script\all.ps1 -Reference TimeMixer
-```
-
-The default one-epoch setting makes the example quick to run. Set `--epochs`, `--batch-size`, `--seed`, `--lr` and `--device` explicitly for a training study. The six compact backbones consume historical power. iTransformer, TimeXer and TimesNet also use historical calendar features. TimesNet selects periods for each forecast origin independently at inference. The backbone seed defaults to 2021. The auxiliary tree seeds are fixed.
-
-## 2. Calibration protocol
-
-The default `--split 0.6 0.7 0.8` gives four consecutive partitions. The boundaries are cumulative fractions of the station grid.
-
-| Partition | Share | Role |
-| --- | ---: | --- |
-| Training | 60% | Fit the power scale, elevation envelopes, backbones, peak experts and distribution models |
-| Validation | 10% | Select the epoch with the lowest validation MSE for each backbone and horizon |
-| Calibration | 10% | Fit reference-specific solar and peak corrections for each horizon, then a shared three-coefficient revision gain |
-| Test | 20% | Apply the frozen correction to the reference and recipients at matched origins |
-
-Every target window belongs entirely to one partition. An input history may reach into the preceding partition. Observations through `s−1` and deterministic solar geometry are available at issue `s`. The score calculation uses complete windows. The converter does not fill missing observations with later measurements.
-
-PV-ABC uses a separate provisional forecast stream for each model and horizon. A correction can compare successive issues only when their origins are consecutive. The comparison aligns the first four new leads with leads two through five from the previous issue. The previous first lead supplies the newly observed error. Revisions preserve the protected peak and stop after the first hour.
-
-## 3. Plug in saved forecasts
-
-Any forecaster can provide power predictions as CSV. This path skips backbone training and fits PV-ABC on the reference. To check the interface, reuse the forecast files from section 1.
+## Evaluation
 
 ```bash
-python run.py evaluate --predictions runs/reference_patch/forecasts --models PatchTST TimeMixer DLinear --reference PatchTST --horizons 16 48 96 --out runs/from_csv
-python -m script.check_run runs/from_csv
+python run.py score --sites station01 --models PatchTST --horizons 96 --out runs/s01
+python run.py infer --sites SAT --models PatchTST TimeMixer --horizons 16 --out runs/sat_infer
+python run.py refit --sites SAT Q2 --out runs/italy_fit
+python -m script.check_weights
 ```
 
-For a custom forecaster, name files `MODEL_H.csv`, such as `Vendor_16.csv`. The first column is `origin`. The remaining columns are `p1` through `pH` in physical power units. The timestamp in `origin` is the delivery time of `p1`. A row at 12:00 can use measurements through 11:45. Each model ID may contain letters, digits, underscores and hyphens.
+`check_weights` needs weights and forecasts. It loads 198 distinct state dictionaries strictly and checks five origins in each of 216 runs. Q2-II reuses the Q2-I weights. The three commands above it illustrate subsets. Omit selection flags to run the full score, inference or coefficient check. Add `--profiles` to score or infer to retain individual forecasts. PVOD aggregate rows appear only when all nine plants are present.
 
-- Supply calibration and test origins for the reference and test origins for each recipient.
-- Use the same station, split settings and horizons as the supplied forecasts. Missing, duplicated or nonfinite forecast rows cause an error.
-- To change reference without retraining, supply its calibration origins as well. The training command exports only test origins for recipients.
+Power errors are divided by each site's training standard deviation. The metric averages over matched origin and lead pairs. PVOD gives each site equal weight. Avg gives each horizon equal weight. MSE and MAE are checked before rounding. The default absolute tolerances are 1e-8 for archived forecasts and 1e-4 for fresh network inference.
 
-For an external implementation, obtain the exact origin lists from the loader.
+## Fitting and training
 
-```python
-from dataset.station import read_csv
-from dataset.windows import windows
-
-station = read_csv("data/example.csv", capacity=1.0)
-train, validation, calibration, test = windows(station, h=16)
-print(station["date"][calibration[:3]])
-print(station["date"][test[:3]])
-```
-
-## 4. Inspect results
-
-| Output | Meaning |
-| --- | --- |
-| `config.json` | Command arguments and split indices |
-| `MODEL_H.pt` | Selected backbone state, power scale and epoch, generated by training |
-| `forecasts/MODEL_H.csv` | Forecasts in physical units, generated by training |
-| `calibrator.joblib` | Locally fitted experts and parameters for the requested horizons |
-| `MODEL_H.npz` | Matched `origin`, `target`, `raw`, `A`, `AB`, `mean` and `ABC` arrays |
-| `metrics.csv` | MSE and MAE for Raw, A, A+B and A+B+C |
-| `mean_control.csv` | Equal-weight distribution update before the first-hour revision |
-
-The metrics use errors divided by the training standard deviation. Saved profiles retain the original power units. Compare each correction against the same model and horizon. Keep local checkpoints and station data out of commits. Only load serialized estimators that you created or trust.
-
-## 5. Run checks
+The calibration archive contains earlier PatchTST forecasts and auxiliary predictions. PVOD peak fitting starts from the original pooled and local regression cross-products. The Italian peak regressions use the calibration windows directly. The revision gain pools the three horizons with equal weight per distinct target time. `refit` writes its recovered parameters to separate files. The score command always uses the archived coefficients. The release retains the fitted predictions of the auxiliary trees and distributions. It does not retrain those experts from scratch.
 
 ```bash
-python -m unittest discover -v
-python run.py replay
-python run.py verify
+python run.py train --sites SAT --models DLinear --horizons 16 --epochs 1 --out runs/smoke
+python run.py train --sites station01 --models PatchTST --horizons 16 48 96 --out runs/new_patch
 ```
 
-The tests cover window boundaries, missing intervals, forecast alignment, observation cutoffs, solar tapering, peak protection, gaps in the revision stream and independence of forecast origins. The figure replay uses its own NumPy implementation and archived expert inputs. The score check independently aggregates previously exported tables. These two commands are separate from model fitting.
+Training defaults to SAT, DLinear and 16 steps. PVOD uses the original training loop, Adam, the type-1 learning rate schedule and up to 20 epochs. Italian sites use Adam and cosine decay for up to 10 epochs. Validation patience is three. A fresh run can vary with numerical kernels, data-loader order and hardware. It writes `new_runs.csv` separately from paper scores.
+
+## Code map
+
+- [dataset](dataset/) implements the published station transformations and chronological windows.
+- [models](models/) and [layers](layers/) contain the six backbone definitions, A/B/C and the original single-origin revision.
+- [exp](exp/) implements scoring, inference, parameter fitting and training.
+- [script](script/) contains the downloader and checkpoint audit.
+- [utils](utils/) reads verified artifacts and checks derived tables.
+- [data](data/) holds manifests and derived results. [figures](figures/) contains the framework diagram.

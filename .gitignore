@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+artifacts/
+local_data/
+runs/
+*.pt
+*.pth
+*.zip
+*.joblib
+.DS_Store
